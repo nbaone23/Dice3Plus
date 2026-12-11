@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang HK",
+      "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+  }
+}
+
+@keyframes diceShake {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(-14deg) scale(1.08); }
+  40% { transform: rotate(12deg) scale(0.96); }
+  60% { transform: rotate(-10deg) scale(1.06); }
+  80% { transform: rotate(8deg) scale(1.02); }
+}
+
+@keyframes cardFlipIn {
+  0% { transform: perspective(700px) rotateY(90deg) scale(0.92); opacity: 0; }
+  65% { transform: perspective(700px) rotateY(-8deg) scale(1.03); opacity: 1; }
+  100% { transform: perspective(700px) rotateY(0deg) scale(1); opacity: 1; }
+}
+
+@keyframes badgePop {
+  0% { transform: scale(0.5); opacity: 0; }
+  70% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes mysteryGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.25), 0 4px 16px rgba(245, 158, 11, 0.18); }
+  50% { box-shadow: 0 0 0 6px rgba(168, 85, 247, 0.12), 0 6px 22px rgba(245, 158, 11, 0.35); }
+}
+
+.animate-dice-roll {
+  animation: diceShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.animate-flip-in {
+  animation: cardFlipIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-badge-pop {
+  animation: badgePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-mystery-glow {
+  animation: mysteryGlow 2.2s ease-in-out infinite;
+}
+
+@keyframes opponentPlaceIn {
+  0% {
+    transform: translateY(-30px) scale(1.24) rotate(-7deg);
+    opacity: 0;
+    filter: brightness(1.12);
+  }
+  62% {
+    transform: translateY(3px) scale(0.96) rotate(2deg);
+    opacity: 1;
+    filter: brightness(1.04);
+  }
+  82% {
+    transform: translateY(-2px) scale(1.04) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1) rotate(0deg);
+    opacity: 1;
+    filter: brightness(1);
+  }
+}
+
+@keyframes slotArrivalPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.75);
+  }
+  70% {
+    box-shadow: 0 0 0 9px rgba(251, 191, 36, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0);
+  }
+}
+
+.animate-opponent-place {
+  animation: opponentPlaceIn 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-slot-arrival {
+  animation: slotArrivalPulse 0.65s ease-out;
+}
