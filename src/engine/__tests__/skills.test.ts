@@ -24,7 +24,7 @@ describe('skills (V2.0 6 大破局主動技與落後方後手結算測試)', () 
       forcedMysteryLane: 1,
       forcedSpecialTerrain: 'ODD_ZONE',
       forcedSkills: {
-        P1: ['SWAP_HAND_BOARD', 'COPY_PUBLIC'],
+        P1: ['SWAP_PUBLIC_HAND', 'SWAP_ENEMY_SAME_LANE'],
         P2: ['MOVE_OWN_DIE', 'SWAP_PUBLIC'],
       },
       rng,
@@ -39,40 +39,51 @@ describe('skills (V2.0 6 大破局主動技與落後方後手結算測試)', () 
     state = advanceFromReveal(state, rng);
     expect(state.phase).toBe('R2_SKILL');
 
-    // 1. SWAP_HAND_BOARD (偷龍轉鳳)
+    // 1. SWAP_PUBLIC_HAND (偷龍轉鳳：公共骰 ↔ 手牌)
     const handTarget = state.players.P1.hand[0];
-    const boardBefore = state.lanes[0].slots.P1[0]!;
+    const pubBefore = state.lanes[2].publicDice[1];
     const s1 = executeSingleSkill(
       state,
       'P1',
       {
-        type: 'SWAP_HAND_BOARD',
-        skillId: 'SWAP_HAND_BOARD',
-        lane: 0,
-        slot: 0,
+        type: 'SWAP_PUBLIC_HAND',
+        skillId: 'SWAP_PUBLIC_HAND',
+        lane: 2,
+        publicIndex: 1,
         handDieId: handTarget.id,
       },
       rng
     ).nextState;
-    expect(s1.lanes[0].slots.P1[0]?.id).toBe(handTarget.id);
-    expect(s1.players.P1.hand.some((d) => d.id === boardBefore.id)).toBe(true);
+    expect(s1.lanes[2].publicDice[1].id).toBe(handTarget.id);
+    expect(s1.lanes[2].publicDice[1].value).toBe(handTarget.value);
+    expect(s1.players.P1.hand.some((d) => d.id === pubBefore.id)).toBe(true);
+    expect(s1.players.P1.hand.some((d) => d.id === handTarget.id)).toBe(false);
     expect(s1.players.P1.hand).toHaveLength(5);
 
-    // 2. COPY_PUBLIC (借花獻佛)
-    const targetPubVal = state.lanes[0].publicDice[1].value;
+    // 2. SWAP_ENEMY_SAME_LANE (移花接木：同線敵我私骰互換)
+    const ownBefore = state.lanes[0].slots.P1[0]!;
+    const enemyBefore = state.lanes[0].slots.P2[0]!;
     const s2 = executeSingleSkill(
       state,
       'P1',
       {
-        type: 'COPY_PUBLIC',
-        skillId: 'COPY_PUBLIC',
+        type: 'SWAP_ENEMY_SAME_LANE',
+        skillId: 'SWAP_ENEMY_SAME_LANE',
         lane: 0,
-        slot: 0,
-        publicIndex: 1,
+        ownSlot: 0,
+        enemySlot: 0,
       },
       rng
     ).nextState;
-    expect(s2.lanes[0].slots.P1[0]?.value).toBe(targetPubVal);
+    expect(s2.lanes[0].slots.P1[0]?.value).toBe(enemyBefore.value);
+    expect(s2.lanes[0].slots.P2[0]?.value).toBe(ownBefore.value);
+    const countDice = (st: typeof state, p: 'P1' | 'P2') =>
+      st.lanes.reduce(
+        (acc, l) => acc + l.slots[p].filter((d) => d !== null).length,
+        0
+      );
+    expect(countDice(s2, 'P1')).toBe(5);
+    expect(countDice(s2, 'P2')).toBe(5);
 
     // 3. MOVE_OWN_DIE (調兵遣將)
     // applyTimeoutAutoFill fills Lane 0 (3) and Lane 1 (2), so Lane 2 is empty!

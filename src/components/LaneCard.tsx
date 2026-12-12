@@ -41,6 +41,7 @@ interface LaneCardProps {
   mysteryTerrainFlipped?: boolean;
   onLaneClick: (laneIndex: LaneIndex) => void;
   onSlotClick: (laneIndex: LaneIndex, slotIndex: 0 | 1 | 2 | 'SD') => void;
+  onOpponentSlotClick: (laneIndex: LaneIndex, slotIndex: 0 | 1 | 2) => void;
   onPublicDieClick: (laneIndex: LaneIndex, publicIndex: 0 | 1) => void;
   onBoardDiePointerDown: (
     e: React.PointerEvent,
@@ -75,6 +76,7 @@ export const LaneCard: React.FC<LaneCardProps> = ({
   mysteryTerrainFlipped = true,
   onLaneClick,
   onSlotClick,
+  onOpponentSlotClick,
   onPublicDieClick,
   onBoardDiePointerDown,
 }) => {
@@ -144,6 +146,10 @@ export const LaneCard: React.FC<LaneCardProps> = ({
   // Skill targetability checks during R2_SKILL
   const activeSkill = canSelectSkillTargets ? skillDraft.selectedSkillId : null;
   const viewerHasEmptySlotInLane = lane.slots[viewer].some((d) => d === null);
+  const isSharedOccupiedLane =
+    lane.slots[viewer].some((d) => d !== null) &&
+    lane.slots[opponent].some((d) => d !== null);
+
   const isMoveDestCandidate =
     activeSkill === 'MOVE_OWN_DIE' &&
     skillDraft.ownBoardTarget !== null &&
@@ -276,9 +282,24 @@ export const LaneCard: React.FC<LaneCardProps> = ({
             const isActivelyLanding =
               Boolean(visibleDie) && activePlacingDieId === visibleDie!.id;
 
+            const isEnemySkillTargetable =
+              Boolean(visibleDie) &&
+              activeSkill === 'SWAP_ENEMY_SAME_LANE' &&
+              isSharedOccupiedLane;
+            const isEnemySkillSelected =
+              isEnemySkillTargetable &&
+              skillDraft.enemyBoardTarget?.lane === lane.index &&
+              skillDraft.enemyBoardTarget?.slot === sIdx;
+
             return (
               <div
                 key={sIdx}
+                onClick={(e) => {
+                  if (isEnemySkillTargetable || isEnemySkillSelected) {
+                    e.stopPropagation();
+                    onOpponentSlotClick(lane.index, sIdx);
+                  }
+                }}
                 className={`w-8 h-8 sm:w-14 sm:h-14 rounded-lg sm:rounded-2xl border-2 flex items-center justify-center transition-colors ${
                   isActivelyLanding
                     ? 'border-amber-400 bg-amber-50 animate-slot-arrival'
@@ -295,6 +316,10 @@ export const LaneCard: React.FC<LaneCardProps> = ({
                     theme={opponent}
                     size="md"
                     locked={Boolean(visibleDie.locked)}
+                    skillTargetable={
+                      isEnemySkillTargetable && !isEnemySkillSelected
+                    }
+                    skillSelected={isEnemySkillSelected}
                     skillModified={Boolean(visibleDie.skillModified)}
                     newlyRevealed={isNewlyPlacedThisRound}
                     placingIn={isActivelyLanding}
@@ -308,6 +333,11 @@ export const LaneCard: React.FC<LaneCardProps> = ({
                       oppEval.chosenDieIds.includes(visibleDie.id)
                     }
                     rolling={lastAnimatedDieIds.includes(visibleDie.id)}
+                    title={
+                      isEnemySkillTargetable
+                        ? '點選對手此骰與你同線私骰互換'
+                        : undefined
+                    }
                   />
                 )}
               </div>
@@ -404,24 +434,20 @@ export const LaneCard: React.FC<LaneCardProps> = ({
             {lane.publicDice.map((pubDie, pIdx) => {
               const typedPubIdx = pIdx as 0 | 1;
               const isPubSelected =
-                (activeSkill === 'REROLL_PUBLIC' &&
+                ((activeSkill === 'REROLL_PUBLIC' ||
+                  activeSkill === 'SWAP_PUBLIC_HAND') &&
                   skillDraft.publicTargetA?.lane === lane.index &&
                   skillDraft.publicTargetA?.publicIndex === typedPubIdx) ||
                 (activeSkill === 'SWAP_PUBLIC' &&
                   ((skillDraft.publicTargetA?.lane === lane.index &&
                     skillDraft.publicTargetA?.publicIndex === typedPubIdx) ||
                     (skillDraft.publicTargetB?.lane === lane.index &&
-                      skillDraft.publicTargetB?.publicIndex === typedPubIdx))) ||
-                (activeSkill === 'COPY_PUBLIC' &&
-                  skillDraft.ownBoardTarget?.lane === lane.index &&
-                  skillDraft.publicTargetA?.lane === lane.index &&
-                  skillDraft.publicTargetA?.publicIndex === typedPubIdx);
+                      skillDraft.publicTargetB?.publicIndex === typedPubIdx)));
 
               const isPubTargetable =
                 activeSkill === 'REROLL_PUBLIC' ||
-                activeSkill === 'SWAP_PUBLIC' ||
-                (activeSkill === 'COPY_PUBLIC' &&
-                  skillDraft.ownBoardTarget?.lane === lane.index);
+                activeSkill === 'SWAP_PUBLIC_HAND' ||
+                activeSkill === 'SWAP_PUBLIC';
 
               return (
                 <DieView
@@ -485,14 +511,11 @@ export const LaneCard: React.FC<LaneCardProps> = ({
 
             const isOwnDieSkillTargetable =
               Boolean(die) &&
-              (activeSkill === 'SWAP_HAND_BOARD' ||
-                activeSkill === 'COPY_PUBLIC' ||
-                activeSkill === 'MOVE_OWN_DIE');
+              (activeSkill === 'MOVE_OWN_DIE' ||
+                (activeSkill === 'SWAP_ENEMY_SAME_LANE' &&
+                  isSharedOccupiedLane));
             const isOwnDieSkillSelected =
-              Boolean(die) &&
-              (activeSkill === 'SWAP_HAND_BOARD' ||
-                activeSkill === 'COPY_PUBLIC' ||
-                activeSkill === 'MOVE_OWN_DIE') &&
+              isOwnDieSkillTargetable &&
               skillDraft.ownBoardTarget?.lane === lane.index &&
               skillDraft.ownBoardTarget?.slot === sIdx;
 

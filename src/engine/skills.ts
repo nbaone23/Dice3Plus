@@ -13,8 +13,8 @@ import {
 } from './types';
 
 export const ALL_SKILL_IDS: SkillId[] = [
-  'SWAP_HAND_BOARD',
-  'COPY_PUBLIC',
+  'SWAP_PUBLIC_HAND',
+  'SWAP_ENEMY_SAME_LANE',
   'MOVE_OWN_DIE',
   'REROLL_PUBLIC',
   'SWAP_PUBLIC',
@@ -22,22 +22,22 @@ export const ALL_SKILL_IDS: SkillId[] = [
 ];
 
 export const SKILL_META: Record<SkillId, SkillMeta> = {
-  SWAP_HAND_BOARD: {
-    id: 'SWAP_HAND_BOARD',
+  SWAP_PUBLIC_HAND: {
+    id: 'SWAP_PUBLIC_HAND',
     name: '偷龍轉鳳',
     icon: '🔄',
-    shortDesc: '自己 1 粒場骰 ↔ 1 粒手牌互換',
-    fullDesc: '將自己場上 1 粒已鎖定私骰，與手牌中 1 粒骰仔互換位置。',
-    stepHint: '請點選「上方自己場上 1 粒骰」再點選「下方手牌 1 粒骰」互換',
+    shortDesc: '場上 1 粒公共骰 ↔ 自己 1 粒手牌互換',
+    fullDesc: '揀選場上任意 1 粒白底公共骰，與自己手牌中 1 粒骰仔互換位置！',
+    stepHint: '請點選「上方任意 1 粒白底公共骰」與「下方手牌 1 粒骰」互換',
     badgeClass: 'bg-sky-50 text-sky-900 border-sky-300',
   },
-  COPY_PUBLIC: {
-    id: 'COPY_PUBLIC',
-    name: '借花獻佛',
-    icon: '🪞',
-    shortDesc: '自己 1 粒場骰複製同線公共骰',
-    fullDesc: '將自己場上 1 粒已鎖定私骰，變成與同一條戰線其中 1 粒公共骰相同點數。',
-    stepHint: '請點選「自己場上 1 粒骰」，再點選「同一戰線其中 1 粒白底公共骰」複製點數',
+  SWAP_ENEMY_SAME_LANE: {
+    id: 'SWAP_ENEMY_SAME_LANE',
+    name: '移花接木',
+    icon: '🔁',
+    shortDesc: '同線自己 1 粒私骰 ↔ 對手 1 粒私骰互換',
+    fullDesc: '喺同一條戰線上，將自己 1 粒已鎖定私骰與對手 1 粒已鎖定私骰直接互換！',
+    stepHint: '請喺雙方都有落骰嘅戰線，點選「自己 1 粒場骰」與「同線對手 1 粒場骰」互換',
     badgeClass: 'bg-amber-50 text-amber-900 border-amber-300',
   },
   MOVE_OWN_DIE: {
@@ -123,9 +123,6 @@ function cloneLanesForSkill(
   })) as [LaneState, LaneState, LaneState];
 }
 
-/**
- * Deals 2 distinct secret skills from the 6-skill pool at match start.
- */
 export function drawInitialSkills(
   rng: () => number = Math.random
 ): [SkillId, SkillId] {
@@ -137,9 +134,6 @@ export function drawInitialSkills(
   return [pool[0], pool[1]];
 }
 
-/**
- * Validates whether a SkillAction is legal for `player` in the current `state`.
- */
 export function validateSkillAction(
   state: GameState,
   player: PlayerId,
@@ -148,17 +142,19 @@ export function validateSkillAction(
   if (action.type === 'SKIP') return true;
   const pState = state.players[player];
   if (!pState.skills.includes(action.skillId)) return false;
+  const opponent: PlayerId = player === 'P1' ? 'P2' : 'P1';
 
   switch (action.type) {
-    case 'SWAP_HAND_BOARD': {
-      const boardDie = state.lanes[action.lane]?.slots[player]?.[action.slot];
-      const handDie = pState.hand.find((d) => d.id === action.handDieId);
-      return Boolean(boardDie && handDie);
-    }
-    case 'COPY_PUBLIC': {
-      const boardDie = state.lanes[action.lane]?.slots[player]?.[action.slot];
+    case 'SWAP_PUBLIC_HAND': {
       const pubDie = state.lanes[action.lane]?.publicDice?.[action.publicIndex];
-      return Boolean(boardDie && pubDie);
+      const handDie = pState.hand.find((d) => d.id === action.handDieId);
+      return Boolean(pubDie && handDie);
+    }
+    case 'SWAP_ENEMY_SAME_LANE': {
+      const ownDie = state.lanes[action.lane]?.slots[player]?.[action.ownSlot];
+      const enemyDie =
+        state.lanes[action.lane]?.slots[opponent]?.[action.enemySlot];
+      return Boolean(ownDie && enemyDie);
     }
     case 'MOVE_OWN_DIE': {
       if (action.fromLane === action.toLane) return false;
@@ -187,44 +183,41 @@ export function validateSkillAction(
   }
 }
 
-/**
- * Enumerates all legal SkillActions (including SKIP) for `player` based on their 2 held skills.
- * Used by both Strategy AI and Easy AI during R2_SKILL.
- */
 export function enumerateLegalSkillActions(
   state: GameState,
   player: PlayerId
 ): SkillAction[] {
   const actions: SkillAction[] = [{ type: 'SKIP' }];
   const held = state.players[player].skills;
+  const opponent: PlayerId = player === 'P1' ? 'P2' : 'P1';
 
   for (const skillId of held) {
-    if (skillId === 'SWAP_HAND_BOARD') {
+    if (skillId === 'SWAP_PUBLIC_HAND') {
       for (const lIdx of [0, 1, 2] as LaneIndex[]) {
-        for (const sIdx of [0, 1, 2] as const) {
-          if (!state.lanes[lIdx].slots[player][sIdx]) continue;
+        for (const pIdx of [0, 1] as const) {
           for (const hDie of state.players[player].hand) {
             actions.push({
-              type: 'SWAP_HAND_BOARD',
-              skillId: 'SWAP_HAND_BOARD',
+              type: 'SWAP_PUBLIC_HAND',
+              skillId: 'SWAP_PUBLIC_HAND',
               lane: lIdx,
-              slot: sIdx,
+              publicIndex: pIdx,
               handDieId: hDie.id,
             });
           }
         }
       }
-    } else if (skillId === 'COPY_PUBLIC') {
+    } else if (skillId === 'SWAP_ENEMY_SAME_LANE') {
       for (const lIdx of [0, 1, 2] as LaneIndex[]) {
-        for (const sIdx of [0, 1, 2] as const) {
-          if (!state.lanes[lIdx].slots[player][sIdx]) continue;
-          for (const pIdx of [0, 1] as const) {
+        for (const ownSlot of [0, 1, 2] as const) {
+          if (!state.lanes[lIdx].slots[player][ownSlot]) continue;
+          for (const enemySlot of [0, 1, 2] as const) {
+            if (!state.lanes[lIdx].slots[opponent][enemySlot]) continue;
             actions.push({
-              type: 'COPY_PUBLIC',
-              skillId: 'COPY_PUBLIC',
+              type: 'SWAP_ENEMY_SAME_LANE',
+              skillId: 'SWAP_ENEMY_SAME_LANE',
               lane: lIdx,
-              slot: sIdx,
-              publicIndex: pIdx,
+              ownSlot,
+              enemySlot,
             });
           }
         }
@@ -287,11 +280,6 @@ export function enumerateLegalSkillActions(
   return actions;
 }
 
-/**
- * Determines R2 skill execution order:
- * Leading player on current 3-lane board resolves FIRST;
- * Trailing player resolves SECOND (so trailing player gets last-word override advantage!).
- */
 export function computeR2SkillOrder(
   state: GameState,
   rng: () => number = Math.random
@@ -314,17 +302,14 @@ export function computeR2SkillOrder(
   }
 
   if (p1Lead > p2Lead) {
-    return ['P1', 'P2']; // P2 is trailing -> P2 resolves second!
+    return ['P1', 'P2'];
   }
   if (p2Lead > p1Lead) {
-    return ['P2', 'P1']; // P1 is trailing -> P1 resolves second!
+    return ['P2', 'P1'];
   }
   return rng() < 0.5 ? ['P1', 'P2'] : ['P2', 'P1'];
 }
 
-/**
- * Applies a single player's SkillAction onto `state` and produces a human-readable SkillResolutionRecord.
- */
 export function executeSingleSkill(
   state: GameState,
   player: PlayerId,
@@ -332,8 +317,9 @@ export function executeSingleSkill(
   rng: () => number = Math.random
 ): { nextState: GameState; record: SkillResolutionRecord } {
   const pState = state.players[player];
+  const opponent: PlayerId = player === 'P1' ? 'P2' : 'P1';
 
-  if (action.type === 'SKIP' || !validateSkillAction(state, player, action)) {
+  if (action.type === 'SKIP') {
     return {
       nextState: state,
       record: {
@@ -347,23 +333,49 @@ export function executeSingleSkill(
     };
   }
 
+  if (!validateSkillAction(state, player, action)) {
+    const meta = SKILL_META[action.skillId];
+    return {
+      nextState: {
+        ...state,
+        players: {
+          ...state.players,
+          [player]: {
+            ...pState,
+            usedSkillId: action.skillId,
+          },
+        },
+      },
+      record: {
+        player,
+        playerName: pState.name,
+        skipped: false,
+        skillId: action.skillId,
+        summaryText: `發動【${meta.icon} ${meta.name}】落空（目標已被對手調走！）`,
+        affectedDieIds: [],
+        affectedLanes: [],
+      },
+    };
+  }
+
   const lanes = cloneLanesForSkill(state.lanes);
 
   switch (action.type) {
-    case 'SWAP_HAND_BOARD': {
-      const boardDie = lanes[action.lane].slots[player][action.slot]!;
+    case 'SWAP_PUBLIC_HAND': {
+      const pubDie = lanes[action.lane].publicDice[action.publicIndex];
       const handDie = pState.hand.find((d) => d.id === action.handDieId)!;
-      const nextBoardDie: DieItem = {
+
+      const nextPubDie: DieItem = {
         id: handDie.id,
         value: handDie.value,
         locked: true,
-        roundPlaced: boardDie.roundPlaced,
         skillModified: true,
       };
-      lanes[action.lane].slots[player][action.slot] = nextBoardDie;
+      lanes[action.lane].publicDice[action.publicIndex] = nextPubDie;
+
       const nextHand = sortDice([
         ...pState.hand.filter((d) => d.id !== handDie.id),
-        { id: boardDie.id, value: boardDie.value },
+        { id: pubDie.id, value: pubDie.value },
       ]);
 
       return {
@@ -375,7 +387,7 @@ export function executeSingleSkill(
             [player]: {
               ...pState,
               hand: nextHand,
-              usedSkillId: 'SWAP_HAND_BOARD',
+              usedSkillId: 'SWAP_PUBLIC_HAND',
             },
           },
         },
@@ -383,24 +395,31 @@ export function executeSingleSkill(
           player,
           playerName: pState.name,
           skipped: false,
-          skillId: 'SWAP_HAND_BOARD',
-          summaryText: `發動【🔄 偷龍轉鳳】：${SHORT_LANE[action.lane]}私骰 ${boardDie.value}➔${handDie.value} 點`,
-          affectedDieIds: [nextBoardDie.id],
+          skillId: 'SWAP_PUBLIC_HAND',
+          summaryText: `發動【🔄 偷龍轉鳳】：以手牌 ${handDie.value} 點換走${SHORT_LANE[action.lane]}公共骰 ${pubDie.value} 點`,
+          affectedDieIds: [nextPubDie.id],
           affectedLanes: [action.lane],
         },
       };
     }
 
-    case 'COPY_PUBLIC': {
-      const boardDie = lanes[action.lane].slots[player][action.slot]!;
-      const pubDie = lanes[action.lane].publicDice[action.publicIndex];
-      const oldVal = boardDie.value;
-      const updatedDie: DieItem = {
-        ...boardDie,
-        value: pubDie.value,
+    case 'SWAP_ENEMY_SAME_LANE': {
+      const ownDie = lanes[action.lane].slots[player][action.ownSlot]!;
+      const enemyDie = lanes[action.lane].slots[opponent][action.enemySlot]!;
+
+      const nextOwnSlotDie: DieItem = {
+        ...enemyDie,
+        locked: true,
         skillModified: true,
       };
-      lanes[action.lane].slots[player][action.slot] = updatedDie;
+      const nextEnemySlotDie: DieItem = {
+        ...ownDie,
+        locked: true,
+        skillModified: true,
+      };
+
+      lanes[action.lane].slots[player][action.ownSlot] = nextOwnSlotDie;
+      lanes[action.lane].slots[opponent][action.enemySlot] = nextEnemySlotDie;
 
       return {
         nextState: {
@@ -410,7 +429,7 @@ export function executeSingleSkill(
             ...state.players,
             [player]: {
               ...pState,
-              usedSkillId: 'COPY_PUBLIC',
+              usedSkillId: 'SWAP_ENEMY_SAME_LANE',
             },
           },
         },
@@ -418,9 +437,9 @@ export function executeSingleSkill(
           player,
           playerName: pState.name,
           skipped: false,
-          skillId: 'COPY_PUBLIC',
-          summaryText: `發動【🪞 借花獻佛】：${SHORT_LANE[action.lane]}私骰 ${oldVal}➔${pubDie.value} 點（複製公共骰）`,
-          affectedDieIds: [updatedDie.id],
+          skillId: 'SWAP_ENEMY_SAME_LANE',
+          summaryText: `發動【🔁 移花接木】：${SHORT_LANE[action.lane]}以 ${ownDie.value} 點換走對手 ${enemyDie.value} 點！`,
+          affectedDieIds: [nextOwnSlotDie.id, nextEnemySlotDie.id],
           affectedLanes: [action.lane],
         },
       };

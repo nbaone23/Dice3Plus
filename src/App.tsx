@@ -1136,7 +1136,7 @@ export const App: React.FC = () => {
     if (!canSelectSkillTargets) return;
     soundEngine.playPlace();
     setSkillDraft((prev) =>
-      prev.selectedSkillId !== 'SWAP_HAND_BOARD'
+      prev.selectedSkillId !== 'SWAP_PUBLIC_HAND'
         ? prev
         : {
             ...prev,
@@ -1149,7 +1149,10 @@ export const App: React.FC = () => {
     if (!canSelectSkillTargets) return;
 
     setSkillDraft((prev) => {
-      if (prev.selectedSkillId === 'REROLL_PUBLIC') {
+      if (
+        prev.selectedSkillId === 'REROLL_PUBLIC' ||
+        prev.selectedSkillId === 'SWAP_PUBLIC_HAND'
+      ) {
         soundEngine.playPlace();
         const same =
           prev.publicTargetA?.lane === laneIndex &&
@@ -1194,18 +1197,47 @@ export const App: React.FC = () => {
         };
       }
 
-      if (
-        prev.selectedSkillId === 'COPY_PUBLIC' &&
-        prev.ownBoardTarget?.lane === laneIndex
-      ) {
-        soundEngine.playPlace();
+      return prev;
+    });
+  };
+
+  const handleOpponentSlotClick = (
+    laneIndex: LaneIndex,
+    slotIndex: 0 | 1 | 2
+  ) => {
+    if (suppressClickRef.current || !canSelectSkillTargets) return;
+    if (skillDraft.selectedSkillId !== 'SWAP_ENEMY_SAME_LANE') return;
+
+    const opponentExisting =
+      gameState.lanes[laneIndex].slots[opponent][slotIndex];
+    const viewerOccupiedSlots = ([0, 1, 2] as const).filter(
+      (s) => gameState.lanes[laneIndex].slots[viewer][s] !== null
+    );
+    if (!opponentExisting || viewerOccupiedSlots.length === 0) return;
+
+    soundEngine.playPlace();
+    setSkillDraft((prev) => {
+      const sameEnemy =
+        prev.enemyBoardTarget?.lane === laneIndex &&
+        prev.enemyBoardTarget?.slot === slotIndex;
+      if (sameEnemy) {
         return {
           ...prev,
-          publicTargetA: { lane: laneIndex, publicIndex },
+          enemyBoardTarget: null,
         };
       }
-
-      return prev;
+      const keepOwn =
+        prev.ownBoardTarget?.lane === laneIndex ? prev.ownBoardTarget : null;
+      const autoOwn =
+        keepOwn ??
+        (viewerOccupiedSlots.length === 1
+          ? { lane: laneIndex, slot: viewerOccupiedSlots[0] }
+          : null);
+      return {
+        ...prev,
+        enemyBoardTarget: { lane: laneIndex, slot: slotIndex },
+        ownBoardTarget: autoOwn,
+      };
     });
   };
 
@@ -1260,12 +1292,7 @@ export const App: React.FC = () => {
       const existing = gameState.lanes[laneIndex].slots[viewer][slotIndex];
       const activeSkill = skillDraft.selectedSkillId;
 
-      if (
-        existing &&
-        (activeSkill === 'SWAP_HAND_BOARD' ||
-          activeSkill === 'COPY_PUBLIC' ||
-          activeSkill === 'MOVE_OWN_DIE')
-      ) {
+      if (existing && activeSkill === 'MOVE_OWN_DIE') {
         soundEngine.playPlace();
         setSkillDraft((prev) => {
           const sameOwn =
@@ -1275,46 +1302,58 @@ export const App: React.FC = () => {
             return {
               ...prev,
               ownBoardTarget: null,
-              publicTargetA:
-                activeSkill === 'COPY_PUBLIC' ? null : prev.publicTargetA,
-              destLane: activeSkill === 'MOVE_OWN_DIE' ? null : prev.destLane,
+              destLane: null,
             };
           }
-
-          if (activeSkill === 'COPY_PUBLIC') {
-            const pub = gameState.lanes[laneIndex].publicDice;
-            const autoPub =
-              pub[0].value === pub[1].value
-                ? { lane: laneIndex, publicIndex: 0 as const }
-                : null;
-            return {
-              ...prev,
-              ownBoardTarget: { lane: laneIndex, slot: slotIndex },
-              publicTargetA: autoPub,
-            };
-          }
-
-          if (activeSkill === 'MOVE_OWN_DIE') {
-            const validDestLanes = ([0, 1, 2] as LaneIndex[]).filter(
-              (lIdx) =>
-                lIdx !== laneIndex &&
-                gameState.lanes[lIdx].slots[viewer].some((d) => d === null)
-            );
-            return {
-              ...prev,
-              ownBoardTarget: { lane: laneIndex, slot: slotIndex },
-              destLane:
-                validDestLanes.length === 1
-                  ? validDestLanes[0]
-                  : prev.destLane !== laneIndex
-                  ? prev.destLane
-                  : null,
-            };
-          }
-
+          const validDestLanes = ([0, 1, 2] as LaneIndex[]).filter(
+            (lIdx) =>
+              lIdx !== laneIndex &&
+              gameState.lanes[lIdx].slots[viewer].some((d) => d === null)
+          );
           return {
             ...prev,
             ownBoardTarget: { lane: laneIndex, slot: slotIndex },
+            destLane:
+              validDestLanes.length === 1
+                ? validDestLanes[0]
+                : prev.destLane !== laneIndex
+                ? prev.destLane
+                : null,
+          };
+        });
+        return;
+      }
+
+      if (existing && activeSkill === 'SWAP_ENEMY_SAME_LANE') {
+        const opponentOccupiedSlots = ([0, 1, 2] as const).filter(
+          (s) => gameState.lanes[laneIndex].slots[opponent][s] !== null
+        );
+        if (opponentOccupiedSlots.length === 0) return;
+
+        soundEngine.playPlace();
+        setSkillDraft((prev) => {
+          const sameOwn =
+            prev.ownBoardTarget?.lane === laneIndex &&
+            prev.ownBoardTarget?.slot === slotIndex;
+          if (sameOwn) {
+            return {
+              ...prev,
+              ownBoardTarget: null,
+            };
+          }
+          const keepEnemy =
+            prev.enemyBoardTarget?.lane === laneIndex
+              ? prev.enemyBoardTarget
+              : null;
+          const autoEnemy =
+            keepEnemy ??
+            (opponentOccupiedSlots.length === 1
+              ? { lane: laneIndex, slot: opponentOccupiedSlots[0] }
+              : null);
+          return {
+            ...prev,
+            ownBoardTarget: { lane: laneIndex, slot: slotIndex },
+            enemyBoardTarget: autoEnemy,
           };
         });
         return;
@@ -1746,6 +1785,7 @@ export const App: React.FC = () => {
                 mysteryTerrainFlipped={effectiveMysteryFlipped}
                 onLaneClick={handleLaneClick}
                 onSlotClick={handleSlotClick}
+                onOpponentSlotClick={handleOpponentSlotClick}
                 onPublicDieClick={handlePublicDieClick}
                 onBoardDiePointerDown={handleBoardDiePointerDown}
               />

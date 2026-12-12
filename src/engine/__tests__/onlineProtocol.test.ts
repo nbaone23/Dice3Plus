@@ -22,7 +22,7 @@ describe('onlineProtocol (V2.0 3Dice+ 防偷看與 R2_SKILL 連線同步測試)'
       forcedSpecialTerrain: 'WILD_ONES',
       forcedSkills: {
         P1: ['SHUFFLE_TERRAIN', 'MOVE_OWN_DIE'],
-        P2: ['REROLL_PUBLIC', 'COPY_PUBLIC'],
+        P2: ['REROLL_PUBLIC', 'SWAP_ENEMY_SAME_LANE'],
       },
     });
 
@@ -40,7 +40,7 @@ describe('onlineProtocol (V2.0 3Dice+ 防偷看與 R2_SKILL 連線同步測試)'
     expect(guestView.players.P1.skills).toEqual([]);
     expect(guestView.players.P2.skills).toEqual([
       'REROLL_PUBLIC',
-      'COPY_PUBLIC',
+      'SWAP_ENEMY_SAME_LANE',
     ]);
 
     let guestLocal = guestView;

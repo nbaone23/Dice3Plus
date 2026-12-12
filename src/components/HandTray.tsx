@@ -153,7 +153,7 @@ export const HandTray: React.FC<HandTrayProps> = ({
   // 2. R2 Active Skill Selection Panel (`R2_SKILL`)
   if (phase === 'R2_SKILL') {
     const readyAction = buildReadySkillAction(skillDraft);
-    const needsHandSwap = skillDraft.selectedSkillId === 'SWAP_HAND_BOARD';
+    const needsHandSwap = skillDraft.selectedSkillId === 'SWAP_PUBLIC_HAND';
 
     return (
       <div className="w-full rounded-3xl bg-white border-2 border-amber-400 shadow-[0_8px_26px_rgba(245,158,11,0.16)] px-3.5 sm:px-5 py-3.5 sm:py-4 pb-[max(0.85rem,env(safe-area-inset-bottom))]">
@@ -219,7 +219,7 @@ export const HandTray: React.FC<HandTrayProps> = ({
             })}
           </div>
 
-          {/* Hand Dice Row (interactive when SWAP_HAND_BOARD is chosen; visible for reference otherwise!) */}
+          {/* Hand Dice Row (interactive when SWAP_PUBLIC_HAND is chosen; visible for reference otherwise!) */}
           <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-3">
             <div
               className={`flex-1 px-3 py-2 rounded-2xl border-2 flex items-center flex-wrap gap-2 sm:gap-2.5 ${
@@ -229,7 +229,7 @@ export const HandTray: React.FC<HandTrayProps> = ({
               }`}
             >
               <span className="text-xs font-black text-slate-500 mr-1">
-                {needsHandSwap ? '👉 點選 1 粒手牌換上場：' : '目前剩餘手牌：'}
+                {needsHandSwap ? '👉 點選 1 粒手牌換走公共骰：' : '目前剩餘手牌：'}
               </span>
               {viewerState.hand.map((die) => {
                 const isPickedForSwap =

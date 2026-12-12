@@ -24,12 +24,12 @@ export interface TerrainMeta {
 }
 
 export type SkillId =
-  | 'SWAP_HAND_BOARD' // 🔄 偷龍轉鳳
-  | 'COPY_PUBLIC'     // 🪞 借花獻佛
-  | 'MOVE_OWN_DIE'    // 🏃 調兵遣將
-  | 'REROLL_PUBLIC'   // 🎲 命運重擲
-  | 'SWAP_PUBLIC'     // 🔀 雙線換日
-  | 'SHUFFLE_TERRAIN'; // 🌪️ 地貌洗牌
+  | 'SWAP_PUBLIC_HAND'     // 🔄 偷龍轉鳳：場上 1 粒公共骰 ↔ 自己 1 粒手牌互換
+  | 'SWAP_ENEMY_SAME_LANE' // 🔁 移花接木：同線自己 1 粒私骰 ↔ 對手 1 粒私骰互換
+  | 'MOVE_OWN_DIE'         // 🏃 調兵遣將：自己 1 粒場骰搬去另一條空位戰線
+  | 'REROLL_PUBLIC'        // 🎲 命運重擲：重擲場上 1 粒公共骰
+  | 'SWAP_PUBLIC'          // 🔀 雙線換日：互換兩條戰線各 1 粒公共骰
+  | 'SHUFFLE_TERRAIN';     // 🌪️ 地貌洗牌：將特殊地形換成另一款特殊地形
 
 export interface SkillMeta {
   id: SkillId;
@@ -44,18 +44,18 @@ export interface SkillMeta {
 export type SkillAction =
   | { type: 'SKIP' }
   | {
-      type: 'SWAP_HAND_BOARD';
-      skillId: 'SWAP_HAND_BOARD';
+      type: 'SWAP_PUBLIC_HAND';
+      skillId: 'SWAP_PUBLIC_HAND';
       lane: LaneIndex;
-      slot: 0 | 1 | 2;
+      publicIndex: 0 | 1;
       handDieId: string;
     }
   | {
-      type: 'COPY_PUBLIC';
-      skillId: 'COPY_PUBLIC';
+      type: 'SWAP_ENEMY_SAME_LANE';
+      skillId: 'SWAP_ENEMY_SAME_LANE';
       lane: LaneIndex;
-      slot: 0 | 1 | 2;
-      publicIndex: 0 | 1;
+      ownSlot: 0 | 1 | 2;
+      enemySlot: 0 | 1 | 2;
     }
   | {
       type: 'MOVE_OWN_DIE';
